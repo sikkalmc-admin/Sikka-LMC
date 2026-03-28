@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
+import { format, subDays } from 'date-fns';
 import html2pdf from 'html2pdf.js';
 import { cn, formatDate } from '@/utils';
 import { Order, GateEntry, Invoice, CNDetails } from '@/types';
@@ -87,6 +88,8 @@ export default function TripBoard() {
   const [showUnloadModal, setShowUnloadModal] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [showPODModal, setShowPODModal] = useState(false);
+  const [showSRNModal, setShowSRNModal] = useState(false);
+  const [showReIndentConfirmModal, setShowReIndentConfirmModal] = useState(false);
   const [podModalMode, setPodModalMode] = useState<'upload' | 'view' | 'update'>('upload');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [selectedOrderForAction, setSelectedOrderForAction] = useState<Order | null>(null);
@@ -95,14 +98,15 @@ export default function TripBoard() {
   const [rejectReason, setRejectReason] = useState('');
   const [indentQty, setIndentQty] = useState<number>(0);
   const [selectedPlant, setSelectedPlant] = useState('All Plants');
-  const [fromDate, setFromDate] = useState(new Date().toISOString().split('T')[0]);
-  const [toDate, setToDate] = useState(new Date().toISOString().split('T')[0]);
+  const [fromDate, setFromDate] = useState(format(subDays(new Date(), 7), 'yyyy-MM-dd'));
+  const [toDate, setToDate] = useState(format(new Date(), 'yyyy-MM-dd'));
 
   // Assign Vehicle Form State
   const [assignFormData, setAssignFormData] = useState({
     vehicleType: 'existing' as 'existing' | 'new',
     vehicleNumber: '',
     driverMobile: '',
+    vehicleOwnerMobile: '',
     fleetType: 'Own' as 'Own' | 'Contract' | 'Market Hired',
     transporterName: '',
     rate: 0,
@@ -229,6 +233,31 @@ export default function TripBoard() {
     }
   };
 
+  const handleConfirmReIndent = () => {
+    if (selectedOrder) {
+      updateOrder({
+        ...selectedOrder,
+        status: 'Indent'
+      });
+      setShowReIndentConfirmModal(false);
+      setSelectedOrder(null);
+    }
+  };
+
+  const handlePostSRN = (srnNumber: string, srnDate: string) => {
+    if (selectedOrder) {
+      updateOrder({
+        ...selectedOrder,
+        srnNumber,
+        srnDate,
+        srnPosted: true,
+        status: 'SRN Posted'
+      });
+      setShowSRNModal(false);
+      setSelectedOrder(null);
+    }
+  };
+
   const handleRemovePOD = () => {
     if (selectedOrder) {
       updateOrder({
@@ -307,6 +336,7 @@ export default function TripBoard() {
                           tab === 'Indent' ? (o.status === 'Indent') : 
                           tab === 'Cancelled' ? (o.status === 'Cancelled') :
                           tab === 'POD Pending' ? (o.status === 'POD Pending') :
+                          tab === 'Rejection' ? (o.status === 'Rejection' || o.status === 'SRN Posted') :
                           o.status === tab;
         return matchesPlant && matchesDate && matchesTab;
       }).length;
@@ -323,6 +353,7 @@ export default function TripBoard() {
                         activeTab === 'Indent' ? (o.status === 'Indent') : 
                 activeTab === 'Cancelled' ? (o.status === 'Cancelled') :
                 activeTab === 'POD Pending' ? (o.status === 'POD Pending') :
+                activeTab === 'Rejection' ? (o.status === 'Rejection' || o.status === 'SRN Posted') :
                 true; // Fallback for other tabs in this group
       
       // Correcting the matchesTab logic for other tabs
@@ -365,10 +396,9 @@ export default function TripBoard() {
       });
     } else {
       // Partial indent - Split the order
-      // 1. Update original order (reduce quantity and remainingQty)
+      // 1. Update original order (reduce remainingQty)
       updateOrder({
         ...selectedOrder,
-        quantity: selectedOrder.quantity - indentQty,
         remainingQty: selectedOrder.remainingQty - indentQty,
       });
 
@@ -437,6 +467,7 @@ export default function TripBoard() {
       vehicleType: 'existing',
       vehicleNumber: '',
       driverMobile: '',
+      vehicleOwnerMobile: '',
       fleetType: 'Own',
       transporterName: '',
       rate: 0,
@@ -492,6 +523,7 @@ export default function TripBoard() {
       status: 'Loading',
       vehicleNumber: assignFormData.vehicleNumber,
       driverMobile: assignFormData.driverMobile,
+      vehicleOwnerMobile: assignFormData.vehicleOwnerMobile,
       fleetType: assignFormData.fleetType,
       transporterName: assignFormData.transporterName,
       rate: assignFormData.rate,
@@ -565,23 +597,23 @@ export default function TripBoard() {
   const getHeaders = () => {
     switch (activeTab) {
       case 'Open Order':
-        return ['Trip/Indent ID', 'Plant', 'Consignor', 'Consignee', 'Ship To Party', 'Route', 'Order Qty', 'Dispatch Qty-UOM', 'Balance Qty-UOM', 'Actions'];
+        return ['Trip/Indent ID', 'Plant', 'Consignor', 'Consignee', 'Ship To Party', 'Route', 'Order Qty - UOM', 'Dispatch Qty - UOM', 'Balance Qty - UOM', 'Actions'];
       case 'Indent':
         return ['Trip/Indent ID', 'Plant', 'Consignor', 'Consignee', 'Ship To Party', 'Route', 'Dispatch Qty', 'Actions'];
       case 'Loading':
-        return ['Trip ID', 'Sale Order', 'Material', 'Tracking Link', 'Vehicle Details', 'Carrier', 'Invoice', 'CN Number', 'Dispatch Qty', 'Actions'];
+        return ['Trip ID', 'Sale Order', 'Material', 'Tracking Link', 'Vehicle Details', 'Vehicle Owner Mobile', 'Carrier', 'Invoice', 'CN Number', 'Dispatch Qty', 'Actions'];
       case 'In-Transit':
-        return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Route', 'Vehicle Details', 'Carrier', 'Invoice', 'CN Number', 'Unit-UOM', 'Dispatch Qty', 'Actions'];
+        return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Route', 'Vehicle Details', 'Vehicle Owner Mobile', 'Carrier', 'Invoice', 'CN Number', 'Unit-UOM', 'Dispatch Qty', 'Actions'];
       case 'Unloading':
-        return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Route', 'Vehicle Details', 'Carrier', 'Invoice', 'CN Number', 'Unit-UOM', 'Dispatch Qty', 'Actions'];
+        return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Route', 'Vehicle Details', 'Vehicle Owner Mobile', 'Carrier', 'Invoice', 'CN Number', 'Unit-UOM', 'Dispatch Qty', 'Actions'];
       case 'POD Pending':
-        return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Route', 'Vehicle Details', 'Carrier', 'Invoice', 'CN Number', 'Unit-UOM', 'Dispatch Qty', 'Actions'];
+        return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Route', 'Vehicle Details', 'Vehicle Owner Mobile', 'Carrier', 'Invoice', 'CN Number', 'Unit-UOM', 'Dispatch Qty', 'Actions'];
       case 'Closed':
-        return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Route', 'Vehicle Details', 'Carrier', 'Invoice', 'CN Number', 'Unit-UOM', 'Dispatch Qty', 'Actions'];
+        return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Route', 'Vehicle Details', 'Vehicle Owner Mobile', 'Carrier', 'Invoice', 'CN Number', 'Unit-UOM', 'Dispatch Qty', 'Actions'];
       case 'Rejection':
-        return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Route', 'Vehicle Details', 'Carrier', 'Invoice', 'CN Number', 'Unit-UOM', 'Dispatch Qty', 'Actions'];
+        return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Route', 'Vehicle Details', 'Vehicle Owner Mobile', 'Carrier', 'Invoice', 'CN Number', 'Unit-UOM', 'Dispatch Qty', 'SRN Number', 'SRN Date', 'Actions'];
       case 'Cancelled':
-        return ['Plant', 'Consignor', 'from', 'Consignee', 'Ship To Party', 'Destination', 'Order Qty-UOM', 'Dispatched Qty-UOM', 'Balance Qty-UOM', 'Username', 'Actions'];
+        return ['Plant', 'Consignor', 'from', 'Consignee', 'Ship To Party', 'Destination', 'Vehicle No', 'Driver Mobile', 'Vehicle Owner Mobile', 'Order Qty-UOM', 'Dispatched Qty-UOM', 'Balance Qty-UOM', 'Username', 'Actions'];
       default:
         return ['Trip ID', 'Plant', 'Consignor', 'Consignee', 'Ship To Party', 'Route', 'Order Qty', 'Dispatch Qty', 'Actions'];
     }
@@ -689,12 +721,32 @@ export default function TripBoard() {
         );
       case 'Rejection':
         return (
-          <button 
-            onClick={(e) => { e.stopPropagation(); updateOrder({ ...order, status: 'Indent' }); }}
-            className="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
-          >
-            Re-Indent
-          </button>
+          <div className="flex gap-2">
+            <button 
+              onClick={(e) => { 
+                e.stopPropagation(); 
+                setSelectedOrder(order);
+                setShowReIndentConfirmModal(true);
+              }}
+              disabled={order.srnPosted}
+              className="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <span className="hidden md:inline">Re-Indent</span>
+              <RotateCcw size={14} className="md:hidden" />
+            </button>
+            <button 
+              onClick={(e) => { 
+                e.stopPropagation(); 
+                setSelectedOrder(order);
+                setShowSRNModal(true);
+              }}
+              disabled={order.srnPosted}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <span className="hidden md:inline">SRN</span>
+              <FilePlus size={14} className="md:hidden" />
+            </button>
+          </div>
         );
       case 'Cancelled':
         if (!isAdmin) return null;
@@ -801,7 +853,7 @@ export default function TripBoard() {
                     key={i} 
                     className={cn(
                       "px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider",
-                      h === 'Actions' && "text-right"
+                      (h === 'Actions' || h.includes('Qty') || h.includes('Amount')) && "text-right"
                     )}
                   >
                     {h}
@@ -955,23 +1007,32 @@ export default function TripBoard() {
                           return <td key={i} className="px-6 py-4 text-xs text-slate-500">{order.from} → {order.destination}</td>;
                         case 'Order Qty':
                         case 'Order Qty-UOM':
-                          return <td key={i} className="px-6 py-4 text-sm font-bold text-slate-800">{order.quantity} {order.uom}</td>;
+                        case 'Order Qty - UOM':
+                          return <td key={i} className="px-6 py-4 text-sm font-bold text-slate-800 text-right">{order.quantity} {order.uom}</td>;
                         case 'Unit-UOM':
-                          return <td key={i} className="px-6 py-4 text-sm font-bold text-slate-800">{order.uom}</td>;
+                          return <td key={i} className="px-6 py-4 text-sm font-bold text-slate-800 text-right">{order.uom}</td>;
                         case 'Dispatch Qty':
                         case 'Dispatch Qty-UOM':
+                        case 'Dispatch Qty - UOM':
                         case 'Dispatched Qty-UOM':
-                          const displayQty = order.cnDetails ? order.cnDetails.weight : (order.indentQty || 0);
+                          const displayQty = order.cnDetails ? order.cnDetails.weight : (activeTab === 'Open Order' ? (order.quantity - order.remainingQty) : (order.indentQty || 0));
                           const displayUom = order.cnDetails ? order.cnDetails.uom : order.uom;
-                          return <td key={i} className="px-6 py-4 text-sm font-bold text-primary">{displayQty} {displayUom}</td>;
+                          return <td key={i} className="px-6 py-4 text-sm font-bold text-primary text-right">{displayQty} {displayUom}</td>;
                         case 'Balance Qty-UOM':
-                          return <td key={i} className="px-6 py-4 text-sm font-bold text-orange-600">{order.remainingQty} {order.uom}</td>;
+                        case 'Balance Qty - UOM':
+                          return <td key={i} className="px-6 py-4 text-sm font-bold text-orange-600 text-right">{order.remainingQty} {order.uom}</td>;
+                        case 'SRN Number':
+                          return <td key={i} className="px-6 py-4 text-sm font-bold text-slate-800">{order.srnNumber || '-'}</td>;
+                        case 'SRN Date':
+                          return <td key={i} className="px-6 py-4 text-sm text-slate-600">{order.srnDate ? formatDate(order.srnDate) : '-'}</td>;
                         case 'Username':
                           return <td key={i} className="px-6 py-4 text-sm text-slate-600 font-medium">{order.cancelledBy || '-'}</td>;
                         case 'Vehicle No':
                           return <td key={i} className="px-6 py-4 text-sm font-bold text-slate-800">{order.vehicleNumber || '-'}</td>;
                         case 'Driver Mobile':
                           return <td key={i} className="px-6 py-4 text-sm text-slate-600">{order.driverMobile || '-'}</td>;
+                        case 'Vehicle Owner Mobile':
+                          return <td key={i} className="px-6 py-4 text-sm text-slate-600">{order.vehicleOwnerMobile || '-'}</td>;
                         case 'GPS Link':
                           return (
                             <td key={i} className="px-6 py-4 text-sm text-primary font-bold">
@@ -1023,6 +1084,7 @@ export default function TripBoard() {
                                 <div className="space-y-2">
                                   <p className="text-sm text-slate-600 flex justify-between"><span>Vehicle:</span> <span className="font-bold text-slate-800">{order.vehicleNumber}</span></p>
                                   <p className="text-sm text-slate-600 flex justify-between"><span>Driver:</span> <span className="font-bold text-slate-800">{order.driverMobile}</span></p>
+                                  <p className="text-sm text-slate-600 flex justify-between"><span>Owner Mobile:</span> <span className="font-bold text-slate-800">{order.vehicleOwnerMobile || '-'}</span></p>
                                   <p className="text-sm text-slate-600 flex justify-between"><span>Fleet:</span> <span className="font-bold text-slate-800">{order.fleetType}</span></p>
                                 </div>
                               </div>
@@ -1316,6 +1378,16 @@ export default function TripBoard() {
                               <option>Market Hired</option>
                             </select>
                           </div>
+                          <div className="space-y-2 col-span-2">
+                            <label className="text-xs font-bold text-slate-500 uppercase ml-1">Vehicle Owner Mobile</label>
+                            <input 
+                              type="tel" 
+                              placeholder="Enter Owner Mobile Number"
+                              className="input-field py-4 text-lg font-bold"
+                              value={assignFormData.vehicleOwnerMobile}
+                              onChange={(e) => setAssignFormData(prev => ({ ...prev, vehicleOwnerMobile: e.target.value }))}
+                            />
+                          </div>
                         </div>
                       </div>
                     ) : (
@@ -1352,6 +1424,16 @@ export default function TripBoard() {
                               <option>Contract</option>
                               <option>Market Hired</option>
                             </select>
+                          </div>
+                          <div className="space-y-2 col-span-2">
+                            <label className="text-xs font-bold text-slate-500 uppercase ml-1">Vehicle Owner Mobile</label>
+                            <input 
+                              type="tel" 
+                              placeholder="Enter Owner Mobile Number"
+                              className="input-field py-4 text-lg font-bold"
+                              value={assignFormData.vehicleOwnerMobile}
+                              onChange={(e) => setAssignFormData(prev => ({ ...prev, vehicleOwnerMobile: e.target.value }))}
+                            />
                           </div>
                         </div>
                       </div>
@@ -1559,6 +1641,19 @@ export default function TripBoard() {
             onClose={() => setShowPODModal(false)} 
             onPost={handlePostPOD}
             onRemove={handleRemovePOD}
+          />
+        )}
+        {showSRNModal && selectedOrder && (
+          <SRNModal 
+            order={selectedOrder} 
+            onClose={() => setShowSRNModal(false)} 
+            onPost={handlePostSRN} 
+          />
+        )}
+        {showReIndentConfirmModal && (
+          <ReIndentConfirmModal 
+            onClose={() => setShowReIndentConfirmModal(false)} 
+            onConfirm={handleConfirmReIndent} 
           />
         )}
       </AnimatePresence>
@@ -2716,6 +2811,7 @@ function EditVehicleModal({ order, onClose, onUpdate }: { order: Order, onClose:
   const [formData, setFormData] = useState({
     vehicleNumber: order.vehicleNumber || '',
     driverMobile: order.driverMobile || '',
+    vehicleOwnerMobile: order.vehicleOwnerMobile || '',
     fleetType: order.fleetType || 'Own'
   });
 
@@ -2766,6 +2862,15 @@ function EditVehicleModal({ order, onClose, onUpdate }: { order: Order, onClose:
               className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary outline-none font-bold"
             />
           </div>
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-slate-500 uppercase ml-1">VEHICLE OWNER MOBILE</label>
+            <input 
+              type="tel" 
+              value={formData.vehicleOwnerMobile} 
+              onChange={(e) => setFormData({...formData, vehicleOwnerMobile: e.target.value})}
+              className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary outline-none font-bold"
+            />
+          </div>
         </div>
 
         <div className="px-8 py-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-4">
@@ -2781,6 +2886,125 @@ function EditVehicleModal({ order, onClose, onUpdate }: { order: Order, onClose:
           >
             UPDATE
           </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function SRNModal({ order, onClose, onPost }: { 
+  order: Order, 
+  onClose: () => void, 
+  onPost: (srnNumber: string, srnDate: string) => void 
+}) {
+  const [srnNumber, setSrnNumber] = useState('');
+  const [srnDate, setSrnDate] = useState(new Date().toISOString().split('T')[0]);
+
+  return (
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-0 md:p-6">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" />
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.95, y: 20 }} 
+        animate={{ opacity: 1, scale: 1, y: 0 }} 
+        exit={{ opacity: 0, scale: 0.95, y: 20 }} 
+        className="relative w-full h-full md:h-auto md:max-w-2xl bg-white md:rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col"
+      >
+        <div className="p-6 md:p-8 border-b border-slate-100 bg-slate-50">
+          <div className="flex justify-between items-start mb-6">
+            <h3 className="text-xl md:text-2xl font-bold text-slate-800">SRN Details</h3>
+            <button onClick={onClose} className="p-2 hover:bg-slate-200 rounded-full transition-colors"><X size={20} /></button>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Plant</p>
+              <p className="text-xs md:text-sm font-bold text-slate-800">{order.plant}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Consignor</p>
+              <p className="text-xs md:text-sm font-bold text-slate-800">{order.consignor}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Consignee</p>
+              <p className="text-xs md:text-sm font-bold text-slate-800">{order.consignee}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Ship to Party</p>
+              <p className="text-xs md:text-sm font-bold text-slate-800">{order.shipToParty || '-'}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Vehicle Number</p>
+              <p className="text-xs md:text-sm font-bold text-slate-800">{order.vehicleNumber || '-'}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Route</p>
+              <p className="text-xs md:text-sm font-bold text-slate-800">{order.from} → {order.destination}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Dispatch Qty</p>
+              <p className="text-xs md:text-sm font-bold text-primary">{order.indentQty || order.dispatchedQty} {order.uom}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-6 md:p-8 space-y-6 flex-1 overflow-y-auto">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-500 uppercase ml-1">SRN Number <span className="text-red-500">*</span></label>
+              <input 
+                type="text" 
+                placeholder="Enter SRN Number"
+                className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary outline-none font-bold"
+                value={srnNumber}
+                onChange={(e) => setSrnNumber(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-500 uppercase ml-1">SRN Date <span className="text-red-500">*</span></label>
+              <input 
+                type="date" 
+                className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary outline-none font-bold"
+                value={srnDate}
+                onChange={(e) => setSrnDate(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="p-6 md:p-8 bg-slate-50 border-t border-slate-100 flex gap-4">
+          <button 
+            onClick={() => onPost(srnNumber, srnDate)} 
+            disabled={!srnNumber.trim() || !srnDate}
+            className="flex-1 bg-primary hover:bg-secondary text-white py-4 rounded-2xl font-bold transition-all shadow-lg shadow-primary/20 disabled:opacity-50"
+          >
+            POST
+          </button>
+          <button onClick={onClose} className="px-8 py-4 rounded-2xl font-bold text-slate-500 hover:bg-slate-200 transition-all">CANCEL</button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function ReIndentConfirmModal({ onClose, onConfirm }: { onClose: () => void, onConfirm: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-6">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" />
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.95 }} 
+        animate={{ opacity: 1, scale: 1 }} 
+        exit={{ opacity: 0, scale: 0.95 }} 
+        className="relative w-full max-w-sm bg-white rounded-3xl p-8 text-center space-y-6 shadow-2xl"
+      >
+        <div className="w-16 h-16 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mx-auto">
+          <RotateCcw size={32} />
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-xl font-bold text-slate-800">Re-Indent?</h3>
+          <p className="text-sm text-slate-500">Are you sure for re-indent?</p>
+        </div>
+        <div className="flex gap-3">
+          <button onClick={onConfirm} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white py-3 rounded-xl font-bold transition-all">Yes</button>
+          <button onClick={onClose} className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 py-3 rounded-xl font-bold transition-all">No</button>
         </div>
       </motion.div>
     </div>

@@ -1060,7 +1060,7 @@ export default function AdminPanel() {
                 <MapIcon size={32} />
               </div>
               <div>
-                <h3 className="text-xl font-black text-slate-800 uppercase tracking-tight">GPS Live Map</h3>
+                <h3 className="text-xl font-black text-slate-800 uppercase tracking-tight">GPS MAP</h3>
                 <p className="text-sm text-slate-500 font-medium">Real-time vehicle tracking and monitoring.</p>
               </div>
             </div>

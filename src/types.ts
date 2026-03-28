@@ -40,11 +40,12 @@ export interface Order {
   material: string;
   quantity: number;
   uom: string;
-  status: 'Open Order' | 'Indent' | 'Loading' | 'In-Transit' | 'Unloading' | 'POD Pending' | 'Closed' | 'Rejection' | 'Cancelled';
+  status: 'Open Order' | 'Indent' | 'Loading' | 'In-Transit' | 'Unloading' | 'POD Pending' | 'Closed' | 'Rejection' | 'Cancelled' | 'SRN Posted';
   indentQty?: number;
   remainingQty: number;
   vehicleNumber?: string;
   driverMobile?: string;
+  vehicleOwnerMobile?: string;
   invoices?: Invoice[];
   cnDetails?: CNDetails;
   transporterName?: string;
@@ -69,6 +70,9 @@ export interface Order {
   podUploaded?: boolean;
   podUrl?: string;
   podFileName?: string;
+  srnNumber?: string;
+  srnDate?: string;
+  srnPosted?: boolean;
 }
 
 export interface GateEntry {

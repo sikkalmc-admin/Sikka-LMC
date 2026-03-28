@@ -28,7 +28,7 @@ import {
   Pie
 } from 'recharts';
 import { formatDate, cn } from '@/utils';
-import { isAfter, parse, format } from 'date-fns';
+import { isAfter, parse, format, subDays } from 'date-fns';
 import { useOrders } from '@/context/OrderContext';
 import { useGateEntries } from '@/context/GateEntryContext';
 import { motion, AnimatePresence } from 'motion/react';
@@ -41,15 +41,15 @@ import { FileText } from 'lucide-react';
 
 const DASHBOARD_TABLE_HEADERS: Record<string, string[]> = {
   open: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Order Qty-UOM', 'Dispatched Qty-UOM', 'Remaining Qty-UOM'],
-  indent: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Dispatched Qty-UOM'],
-  loading: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Dispatched Qty-UOM'],
-  transit: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Dispatched Qty-UOM', 'Invoice', 'CN Number'],
-  pod: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Dispatched Qty-UOM', 'Invoice', 'CN Number'],
-  closed: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Dispatched Qty-UOM', 'Invoice', 'CN Number'],
+  indent: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Vehicle Owner Mobile', 'Dispatched Qty-UOM'],
+  loading: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Vehicle Owner Mobile', 'Dispatched Qty-UOM'],
+  transit: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Vehicle Owner Mobile', 'Dispatched Qty-UOM', 'Invoice', 'CN Number'],
+  pod: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Vehicle Owner Mobile', 'Dispatched Qty-UOM', 'Invoice', 'CN Number'],
+  closed: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Vehicle Owner Mobile', 'Dispatched Qty-UOM', 'Invoice', 'CN Number'],
   cancelled: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Order Qty-UOM', 'Status'],
   available: ['Plant', 'Vehicle Number', 'Driver Name', 'Driver Mobile', 'Purpose', 'In Date Time', 'Stay Hour'],
-  fleet: ['Plant', 'Consignor', 'From', 'Ship to Party', 'Vehicle Number', 'Fleet Type', 'Driver Mobile', 'Dispatched Qty-UOM', 'Invoice', 'CN Number', 'Transporter Name'],
-  total: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Dispatched Qty-UOM', 'Invoice', 'CN Number']
+  fleet: ['Plant', 'Consignor', 'From', 'Ship to Party', 'Vehicle Number', 'Fleet Type', 'Driver Mobile', 'Vehicle Owner Mobile', 'Dispatched Qty-UOM', 'Invoice', 'CN Number', 'Transporter Name'],
+  total: ['Plant', 'Consignor', 'From', 'Consignee', 'Ship to Party', 'Vehicle Number', 'Driver Mobile', 'Vehicle Owner Mobile', 'Dispatched Qty-UOM', 'Invoice', 'CN Number']
 };
 
 export default function Dashboard() {
@@ -69,7 +69,7 @@ export default function Dashboard() {
   }, [masterData.plant, user]);
 
   const [plant, setPlant] = useState('All Plants');
-  const [fromDate, setFromDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [fromDate, setFromDate] = useState(format(subDays(new Date(), 7), 'yyyy-MM-dd'));
   const [toDate, setToDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -200,6 +200,7 @@ export default function Dashboard() {
         if (h === 'Remaining Qty-UOM') val = `${row.remainingQty} ${row.uom}`;
         if (h === 'Vehicle Number') val = row.vehicleNumber;
         if (h === 'Driver Mobile') val = row.driverMobile;
+        if (h === 'Vehicle Owner Mobile') val = row.vehicleOwnerMobile;
         if (h === 'Invoice') val = row.invoice;
         if (h === 'CN Number') val = row.cnNumber;
         if (h === 'Transporter Name') val = row.transporterName;
@@ -253,6 +254,7 @@ export default function Dashboard() {
                   if (h === 'Remaining Qty-UOM') val = `${row.remainingQty} ${row.uom}`;
                   if (h === 'Vehicle Number') val = row.vehicleNumber;
                   if (h === 'Driver Mobile') val = row.driverMobile;
+                  if (h === 'Vehicle Owner Mobile') val = row.vehicleOwnerMobile;
                   if (h === 'Invoice') val = row.invoice;
                   if (h === 'CN Number') val = row.cnNumber;
                   if (h === 'Transporter Name') val = row.transporterName;

@@ -183,7 +183,7 @@ export default function GPSMap() {
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-black text-slate-800 uppercase tracking-tight">GPS Live Tracking</h2>
+          <h2 className="text-2xl font-black text-slate-800 uppercase tracking-tight">GPS MAP</h2>
           <p className="text-slate-500 text-sm font-medium">Real-time vehicle monitoring via WheelsEye</p>
         </div>
         <div className="flex items-center gap-4">

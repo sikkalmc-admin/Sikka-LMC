@@ -31,7 +31,7 @@ const sidebarItems = [
   { name: 'Track', icon: MapPin, path: '/app/track' },
   { name: 'Freight', icon: IndianRupee, path: '/app/freight' },
   { name: 'Report Analysis', icon: BarChart3, path: '/app/reports' },
-  { name: 'GPS Live Map', icon: MapIcon, path: '/app/gps-map', section: 'Admin' },
+  { name: 'GPS MAP', icon: MapIcon, path: '/app/gps-map', section: 'Admin' },
   { name: 'GPS Setting', icon: Settings2, path: '/app/gps-settings', section: 'Admin' },
   { name: 'User Management', icon: Users, path: '/app/users', section: 'Admin' },
   { name: 'Admin Panel', icon: Settings, path: '/app/admin', section: 'Admin' },
@@ -79,7 +79,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       'Track': 'Tracking',
       'Freight': 'Freight',
       'Report Analysis': 'Report Analysis',
-      'GPS Live Map': 'Tracking',
+      'GPS MAP': 'Tracking',
       'GPS Setting': 'Admin',
       'User Management': 'User Management',
       'Admin Panel': 'Admin'
@@ -101,7 +101,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         'Track': 'Tracking',
         'Freight': 'Freight',
         'Report Analysis': 'Report Analysis',
-        'GPS Live Map': 'Tracking',
+        'GPS MAP': 'Tracking',
         'GPS Setting': 'Admin',
         'User Management': 'User Management',
         'Admin Panel': 'Admin'

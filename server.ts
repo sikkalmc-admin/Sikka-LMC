@@ -13,63 +13,38 @@ async function startServer() {
 
   app.use(express.json({ limit: '10mb' }));
 
-  // Mock GPS data helper
-  const getMockGpsData = () => ({
-    success: true,
-    data: {
-      list: [
-        {
-          vehicleNumber: "DL1GC1234",
-          latitude: 28.6139,
-          longitude: 77.2090,
-          speed: 45,
-          dttime: new Date().toISOString(),
-          ignition: true,
-          address: "Connaught Place, New Delhi"
-        },
-        {
-          vehicleNumber: "MH01AB5678",
-          latitude: 19.0760,
-          longitude: 72.8777,
-          speed: 0,
-          dttime: new Date().toISOString(),
-          ignition: false,
-          address: "Marine Drive, Mumbai"
-        },
-        {
-          vehicleNumber: "KA03XY9012",
-          latitude: 12.9716,
-          longitude: 77.5946,
-          speed: 30,
-          dttime: new Date().toISOString(),
-          ignition: true,
-          address: "MG Road, Bangalore"
-        }
-      ]
-    }
-  });
-
   // API Proxy for WheelsEye to avoid CORS issues
   app.get("/api/gps/wheelseye", async (req, res) => {
-    const DEFAULT_TOKEN = '53afc208-0981-48c7-b134-d85d2f33dc0c';
-    const token = process.env.WHEELSEYE_TOKEN || DEFAULT_TOKEN;
+    let token = process.env.WHEELSEYE_TOKEN || '53afc208-0981-48c7-b134-d85d2f33dc0c';
     
+    // If user provided the full URL in the environment variable, extract the token
+    if (token.includes('accessToken=')) {
+      try {
+        const url = new URL(token);
+        token = url.searchParams.get('accessToken') || token;
+      } catch (e) {
+        // Not a valid URL, use as is
+      }
+    }
+
     try {
-      const response = await fetch(`https://api.wheelseye.com/currentLoc?accessToken=${token}`);
+      const apiUrl = `https://api.wheelseye.com/currentLoc?accessToken=${token}`;
+      const response = await fetch(apiUrl);
       
       if (!response.ok) {
-        if (response.status === 401) {
-          console.warn(`WheelsEye API: Unauthorized (401) with token: ${token.substring(0, 5)}... Falling back to mock data.`);
-          return res.json(getMockGpsData());
-        }
-        throw new Error(`WheelsEye API responded with status: ${response.status}`);
+        const errorText = await response.text();
+        console.error(`WheelsEye API Error (${response.status}):`, errorText);
+        return res.status(response.status).json({ 
+          error: `WheelsEye API responded with status: ${response.status}`,
+          details: errorText
+        });
       }
       
       const data = await response.json();
       res.json(data);
     } catch (error) {
       console.error("WheelsEye Proxy Error:", error);
-      res.json(getMockGpsData());
+      res.status(500).json({ error: "Failed to connect to WheelsEye API" });
     }
   });
 
